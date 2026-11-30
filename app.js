@@ -41,6 +41,7 @@ const I = {
   nav: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.2 2.3L12.5 20z"/></svg>',
   gps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   tel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>'
 };
 
@@ -293,6 +294,7 @@ function cardParada(p, n) {
   if (temPin(l)) acoes += `<a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">${I.nav} Google Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a>`;
   if (!l) acoes += `<button class="btn btn-ouro" data-acao="cadastrar" data-id="${p.id}">${I.gps} Cadastrar casa aqui</button><button class="btn" data-acao="ligar" data-id="${p.id}">Já está cadastrada</button>`;
   else if (!temPin(l)) acoes += `<button class="btn btn-ouro" data-acao="pin" data-id="${p.id}">${I.gps} Salvar pin aqui</button>`;
+  acoes += `<button class="btn ${l?.foto_path ? "" : "btn-ouro"}" data-acao="foto" data-id="${p.id}">${I.camera} ${l?.foto_path ? "Trocar foto do portão" : "Foto do portão"}</button>`;
   if (l) acoes += `<button class="btn" data-acao="casa" data-id="${p.id}">Ver / corrigir casa</button>`;
 
   let rodape;
@@ -351,7 +353,8 @@ function ligarAcoesParadas(raiz) {
     const p = acharParada(Number(b.dataset.id)); if (!p) return;
     const l = localPorId(p.local_id);
     const a = b.dataset.acao;
-    if (a === "cadastrar") formCasa(null, { parada: p, gpsJa: true });
+    if (a === "foto") fotoRapida(p, l);
+    else if (a === "cadastrar") formCasa(null, { parada: p, gpsJa: true });
     else if (a === "pin") formCasa(l, { parada: p, gpsJa: true });
     else if (a === "casa") detalheCasa(l);
     else if (a === "ligar") escolherCasa(async local => {
@@ -366,6 +369,38 @@ function ligarAcoesParadas(raiz) {
       enfileirar({ tipo: "entrega", paradaId: p.id, dados: { status: "pendente", entregue_em: null, entregue_por: null } }).then(render);
     }
   });
+}
+
+// ---------------------------------------------------------------- foto do portão num toque
+// Abre a câmera; salva a foto na casa. Se a casa ainda não tem pin, aproveita e grava o GPS.
+// Se a parada ainda não tem casa cadastrada, cria a casa com o nome da parada.
+function fotoRapida(p, l) {
+  if (l && l.id < 0) return aviso("Essa casa ainda está esperando internet. Tente de novo daqui a pouco.", 4000);
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
+  inp.onchange = async () => {
+    const arq = inp.files[0]; if (!arq) return;
+    let foto;
+    try { foto = await comprimirFoto(arq); } catch (e) { return aviso(e.message, 4000); }
+    const dados = {};
+    if (!temPin(l)) {
+      aviso("Foto ok. Pegando o GPS…", 15000);
+      try {
+        const g = await pegarGPS();
+        dados.lat = g.lat; dados.lng = g.lng;
+      } catch { aviso("Foto salva, mas sem GPS. Use \"Salvar pin aqui\" depois.", 5000); }
+    }
+    if (!l) {
+      dados.nome_casa = p.descricao || "Casa sem nome";
+      dados.regiao = CFG.REGIOES[0];
+      const tmp = { ...dados, id: -Date.now(), criado_por: S.perfil.id, criado_em: new Date().toISOString() };
+      S.locais.push(tmp); p.local_id = tmp.id;
+    } else Object.assign(l, dados);
+    await enfileirar({ tipo: "casa", localId: l ? l.id : null, paradaId: p.id, dados, foto });
+    if (dados.lat != null || l?.lat != null) aviso(dados.lat != null ? "Foto e pin salvos" : "Foto salva");
+    render();
+  };
+  inp.click();
 }
 
 // ---------------------------------------------------------------- confirmar entrega

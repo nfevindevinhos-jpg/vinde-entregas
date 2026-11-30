@@ -1,5 +1,5 @@
 // Guarda o app no celular para abrir mesmo sem sinal (internet primeiro, cópia salva se cair).
-const CACHE = "vinde-entregas-v1";
+const CACHE = "vinde-entregas-v2";
 const ARQUIVOS = ["./", "index.html", "style.css", "app.js", "config.js", "icon.svg", "manifest.json",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"];
 
