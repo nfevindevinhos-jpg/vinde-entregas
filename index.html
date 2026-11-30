@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14110d">
+  <title>Vinde Entregas</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Login -->
+  <section id="tela-login" class="login" hidden>
+    <div class="login-box">
+      <img src="icon.svg" alt="" class="login-logo">
+      <h1>Vinde Entregas</h1>
+      <p class="muted">Endereços e rotas de entrega</p>
+      <form id="form-login" autocomplete="on">
+        <label>Usuário<input name="usuario" autocomplete="username" autocapitalize="none" required></label>
+        <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-ouro btn-grande" type="submit">Entrar</button>
+        <p id="login-erro" class="erro" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- App -->
+  <div id="app" hidden>
+    <header class="topo">
+      <div class="marca"><img src="icon.svg" alt=""><span>Vinde Entregas</span></div>
+      <div class="topo-dir">
+        <span id="nome-usuario" class="muted"></span>
+        <button id="btn-sair" class="btn-link">Sair</button>
+      </div>
+    </header>
+    <div id="faixa-offline" class="faixa" hidden></div>
+    <main id="conteudo"></main>
+    <nav class="abas" id="abas"></nav>
+  </div>
+
+  <!-- Painel que sobe (formulários e detalhes) -->
+  <div id="fundo" class="fundo" hidden></div>
+  <section id="painel" class="painel" hidden aria-modal="true" role="dialog"></section>
+  <div id="aviso" class="aviso" hidden></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
