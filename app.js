@@ -195,10 +195,12 @@ async function enviarFila() {
   try {
     while (fila.length) {
       const op = fila[0];
-      try { await executar(op); mudou = true; }
-      catch (e) {
+      try {
+        await executar(op); mudou = true;
+        if (op.foto) aviso("Foto enviada ✓");
+      } catch (e) {
         if (ehErroDeRede(e)) break;
-        console.error(e); aviso("Não deu para salvar: " + (e.message || e), 5000);
+        console.error(e); aviso("Não deu para salvar: " + (e.message || e) + ". Tire um print e mande para o Gustavo.", 10000);
       }
       fila.shift(); gravarCache("fila", fila);
     }
@@ -540,7 +542,6 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
     const dados = {};
     for (const k of ["nome_casa", "regiao", "condominio", "referencia", "cliente", "telefone", "caseiro", "caseiro_tel", "obs"]) dados[k] = f[k].value.trim() || null;
     if (pos) { dados.lat = pos.lat; dados.lng = pos.lng; }
-    else if (!confirm("A casa vai ficar sem pin no mapa. Salvar assim mesmo?")) return;
     // Evita casa repetida: outra casa a menos de 25 m
     if (pos) {
       const perto = S.locais.find(x => x.id !== l.id && temPin(x) && distanciaM(pos, x) < 25);
@@ -553,8 +554,8 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
       if (parada) parada.local_id = tmp.id;
     } else Object.assign(l, dados);
     fecharPainel();
+    aviso(foto ? "Enviando foto…" : pos ? "Casa salva" : "Casa salva sem pin. Marque o pin quando estiver na porta.", 4000);
     await enfileirar({ tipo: "casa", localId: novo ? null : l.id, paradaId: parada && novo ? parada.id : null, dados, foto });
-    aviso("Casa salva");
     render();
   };
 }
