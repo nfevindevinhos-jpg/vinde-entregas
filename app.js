@@ -413,6 +413,9 @@ function formEntrega(p, status) {
         <textarea name="obs" ${status === "problema" ? "required" : ""} placeholder="${status === "entregue" ? "Ex.: entregue para o caseiro Zé" : "Ex.: ninguém em casa, portão fechado"}"></textarea></label>
       <label>Foto (opcional)<input type="file" name="foto" accept="image/*" capture="environment"></label>
       <img id="prev" class="foto" hidden alt="">
+      ${!temPin(localPorId(p.local_id)) ? `<div class="lembrete-pin">${localPorId(p.local_id)
+        ? `<label class="check"><input type="checkbox" name="salvarPin" checked> <span><strong>Esta casa ainda não tem pin.</strong> Estou na porta: salvar o pin da casa aqui também.</span></label>`
+        : `<strong>Esta casa ainda não está cadastrada.</strong> Antes de sair, toque em "Foto do portão" ou "Cadastrar casa aqui" para o próximo motorista achar.`}</div>` : ""}
       <button class="btn ${status === "entregue" ? "btn-ok" : "btn-ruim"} btn-grande" type="submit">${status === "entregue" ? "Confirmar entregue" : "Salvar problema"}</button>
     </form>`);
   let foto = null;
@@ -429,10 +432,18 @@ function formEntrega(p, status) {
       const g = await Promise.race([pegarGPS(), new Promise((_, r) => setTimeout(() => r(), 6000))]);
       if (g) { dados.lat_entrega = g.lat; dados.lng_entrega = g.lng; }
     } catch { }
+    const casa = localPorId(p.local_id);
+    const salvarPin = e.target.salvarPin?.checked && casa && casa.id > 0 && dados.lat_entrega != null;
     Object.assign(p, dados);
     fecharPainel();
     await enfileirar({ tipo: "entrega", paradaId: p.id, dados, foto });
-    aviso(status === "entregue" ? "Entrega confirmada" : "Problema registrado");
+    if (salvarPin) {
+      Object.assign(casa, { lat: dados.lat_entrega, lng: dados.lng_entrega });
+      await enfileirar({ tipo: "casa", localId: casa.id, dados: { lat: dados.lat_entrega, lng: dados.lng_entrega } });
+    } else if (e.target.salvarPin?.checked && dados.lat_entrega == null) {
+      return aviso("Entrega salva, mas o GPS não respondeu. Use \"Salvar pin aqui\".", 6000), render();
+    }
+    aviso((status === "entregue" ? "Entrega confirmada" : "Problema registrado") + (salvarPin ? " e pin da casa salvo" : ""));
     render();
   };
 }
@@ -487,6 +498,7 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
       <label>Observações<textarea name="obs" placeholder="Ex.: cachorro bravo, entregar só até 17h">${esc(l.obs)}</textarea></label>
       <label>Foto do portão / fachada<input type="file" name="foto" accept="image/*" capture="environment"></label>
       <img id="prev-casa" class="foto" ${l.foto_path ? `data-foto="${esc(l.foto_path)}"` : ""} hidden alt="">
+      <div class="lembrete-pin" id="lembrete-pin" ${pos ? "hidden" : ""}><strong>Falta o pin no mapa.</strong> Quando estiver na porta da casa, toque em "Estou na porta: usar meu GPS" lá em cima. Se não estiver lá agora, pode salvar assim e marcar o pin na próxima entrega.</div>
       <button class="btn btn-ouro btn-grande" type="submit">Salvar casa</button>
       ${!novo && ehAdmin() ? `<button class="btn btn-ruim" type="button" id="apagar-casa">Apagar casa</button>` : ""}
     </form>`, () => { mini?.remove(); });
@@ -506,6 +518,7 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
     } else marcador.setLatLng([pos.lat, pos.lng]);
     if (centralizar) mini.setView([pos.lat, pos.lng], Math.max(mini.getZoom(), 18));
     status.innerHTML = `${txt ? esc(txt) + "<br>" : ""}<span class="muted">${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}</span>`;
+    const lp = $("#lembrete-pin", painel); if (lp) lp.hidden = true;
   };
   if (pos) definir(pos, false, "Pin salvo.");
   else status.innerHTML = `<span style="color:var(--alerta)">Ainda sem pin.</span>`;

@@ -104,3 +104,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 @media(max-width:420px){.duas{grid-template-columns:minmax(0,1fr)}.topo-dir #nome-usuario{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .tabela select{width:auto;min-height:44px;padding:8px 6px;font-size:15px}
+.lembrete-pin{background:rgba(240,177,60,.12);border:1px solid rgba(240,177,60,.55);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4}
+.lembrete-pin strong{color:var(--alerta)}
+.check{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:15px;cursor:pointer}
+.check input{width:24px;height:24px;min-height:0;flex:none;margin-top:2px;accent-color:var(--ouro)}
