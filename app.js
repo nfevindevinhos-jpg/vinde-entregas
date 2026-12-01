@@ -251,7 +251,7 @@ $("#fundo").onclick = fecharPainel;
 const ABAS = () => [
   { id: "hoje", nome: "Entregas", ic: I.rota },
   { id: "mapa", nome: "Mapa", ic: I.mapa },
-  { id: "casas", nome: "Casas", ic: I.casa },
+  { id: "casas", nome: "Clientes", ic: I.casa },
   ...(ehAdmin() ? [{ id: "rotas", nome: "Montar rotas", ic: I.lista }, { id: "equipe", nome: "Equipe", ic: I.equipe }] : [])
 ];
 function desenharAbas() {
@@ -283,7 +283,7 @@ function cardParada(p, n) {
   const st = p.status;
   const pendenteFila = fila.some(o => o.paradaId === p.id);
   let selo = "";
-  if (!l) selo = `<span class="selo sem">Casa sem cadastro</span>`;
+  if (!l) selo = `<span class="selo sem">Cliente sem cadastro</span>`;
   else if (!temPin(l)) selo = `<span class="selo sem">Sem pin no mapa</span>`;
   const linhas = [];
   if (l?.cliente) linhas.push(`<div><b>Cliente:</b> ${esc(l.cliente)}</div>`);
@@ -294,10 +294,10 @@ function cardParada(p, n) {
 
   let acoes = "";
   if (temPin(l)) acoes += `<a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">${I.nav} Google Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a>`;
-  if (!l) acoes += `<button class="btn btn-ouro" data-acao="cadastrar" data-id="${p.id}">${I.gps} Cadastrar casa aqui</button><button class="btn" data-acao="ligar" data-id="${p.id}">Já está cadastrada</button>`;
+  if (!l) acoes += `<button class="btn btn-ouro" data-acao="cadastrar" data-id="${p.id}">${I.gps} Cadastrar cliente aqui</button><button class="btn" data-acao="ligar" data-id="${p.id}">Já está cadastrado</button>`;
   else if (!temPin(l)) acoes += `<button class="btn btn-ouro" data-acao="pin" data-id="${p.id}">${I.gps} Salvar pin aqui</button>`;
   acoes += `<button class="btn ${l?.foto_path ? "" : "btn-ouro"}" data-acao="foto" data-id="${p.id}">${I.camera} ${l?.foto_path ? "Trocar foto do portão" : "Foto do portão"}</button>`;
-  if (l) acoes += `<button class="btn" data-acao="casa" data-id="${p.id}">Ver / corrigir casa</button>`;
+  if (l) acoes += `<button class="btn" data-acao="casa" data-id="${p.id}">Ver / corrigir cliente</button>`;
 
   let rodape;
   if (st === "pendente") rodape = `<div class="linha-btns"><button class="btn btn-ok" data-acao="entregue" data-id="${p.id}">${I.ok} Entregue</button><button class="btn btn-ruim" data-acao="problema" data-id="${p.id}">Problema</button></div>`;
@@ -377,7 +377,7 @@ function ligarAcoesParadas(raiz) {
 // Abre a câmera; salva a foto na casa. Se a casa ainda não tem pin, aproveita e grava o GPS.
 // Se a parada ainda não tem casa cadastrada, cria a casa com o nome da parada.
 function fotoRapida(p, l) {
-  if (l && l.id < 0) return aviso("Essa casa ainda está esperando internet. Tente de novo daqui a pouco.", 4000);
+  if (l && l.id < 0) return aviso("Esse cliente ainda está esperando internet. Tente de novo daqui a pouco.", 4000);
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
   inp.onchange = async () => {
@@ -393,7 +393,7 @@ function fotoRapida(p, l) {
       } catch { aviso("Foto salva, mas sem GPS. Use \"Salvar pin aqui\" depois.", 5000); }
     }
     if (!l) {
-      dados.nome_casa = p.descricao || "Casa sem nome";
+      dados.nome_casa = p.descricao || "Cliente sem nome";
       dados.regiao = CFG.REGIOES[0];
       const tmp = { ...dados, id: -Date.now(), criado_por: S.perfil.id, criado_em: new Date().toISOString() };
       S.locais.push(tmp); p.local_id = tmp.id;
@@ -414,8 +414,8 @@ function formEntrega(p, status) {
       <label>Foto (opcional)<input type="file" name="foto" accept="image/*" capture="environment"></label>
       <img id="prev" class="foto" hidden alt="">
       ${!temPin(localPorId(p.local_id)) ? `<div class="lembrete-pin">${localPorId(p.local_id)
-        ? `<label class="check"><input type="checkbox" name="salvarPin" checked> <span><strong>Esta casa ainda não tem pin.</strong> Estou na porta: salvar o pin da casa aqui também.</span></label>`
-        : `<strong>Esta casa ainda não está cadastrada.</strong> Antes de sair, toque em "Foto do portão" ou "Cadastrar casa aqui" para o próximo motorista achar.`}</div>` : ""}
+        ? `<label class="check"><input type="checkbox" name="salvarPin" checked> <span><strong>Este cliente ainda não tem pin.</strong> Estou na porta: salvar o pin do cliente aqui também.</span></label>`
+        : `<strong>Este cliente ainda não está cadastrado.</strong> Antes de sair, toque em "Foto do portão" ou "Cadastrar cliente aqui" para o próximo motorista achar.`}</div>` : ""}
       <button class="btn ${status === "entregue" ? "btn-ok" : "btn-ruim"} btn-grande" type="submit">${status === "entregue" ? "Confirmar entregue" : "Salvar problema"}</button>
     </form>`);
   let foto = null;
@@ -443,19 +443,19 @@ function formEntrega(p, status) {
     } else if (e.target.salvarPin?.checked && dados.lat_entrega == null) {
       return aviso("Entrega salva, mas o GPS não respondeu. Use \"Salvar pin aqui\".", 6000), render();
     }
-    aviso((status === "entregue" ? "Entrega confirmada" : "Problema registrado") + (salvarPin ? " e pin da casa salvo" : ""));
+    aviso((status === "entregue" ? "Entrega confirmada" : "Problema registrado") + (salvarPin ? " e pin do cliente salvo" : ""));
     render();
   };
 }
 
 // ---------------------------------------------------------------- escolher casa já cadastrada
 function escolherCasa(aoEscolher) {
-  const painel = abrirPainel("Escolher casa", `
-    <input id="b-casa" placeholder="Buscar por casa, cliente, caseiro, condomínio…" autofocus>
+  const painel = abrirPainel("Escolher cliente", `
+    <input id="b-casa" placeholder="Buscar cliente, caseiro, condomínio…" autofocus>
     <div id="res-casa" class="lista" style="margin-top:12px"></div>`);
   const desenhar = () => {
     const lista = filtrarLocais($("#b-casa", painel).value).slice(0, 40);
-    $("#res-casa", painel).innerHTML = lista.map(l => itemCasa(l)).join("") || `<div class="vazio">Nenhuma casa encontrada.</div>`;
+    $("#res-casa", painel).innerHTML = lista.map(l => itemCasa(l)).join("") || `<div class="vazio">Nenhum cliente encontrado.</div>`;
     $$("[data-casa]", painel).forEach(b => b.onclick = () => aoEscolher(localPorId(Number(b.dataset.casa))));
   };
   $("#b-casa", painel).oninput = desenhar; desenhar();
@@ -465,14 +465,14 @@ function escolherCasa(aoEscolher) {
 function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
   const l = local || {};
   const novo = !local;
-  if (l.id < 0) return aviso("Essa casa ainda está esperando internet para ser enviada. Tente de novo daqui a pouco.", 4000);
+  if (l.id < 0) return aviso("Esse cliente ainda está esperando internet para ser enviado. Tente de novo daqui a pouco.", 4000);
   let pos = temPin(l) ? { lat: l.lat, lng: l.lng } : (latlng || null);
   let foto = null;
   const regioes = CFG.REGIOES.map(r => `<option ${r === (l.regiao || "Trancoso") ? "selected" : ""}>${esc(r)}</option>`).join("");
-  const painel = abrirPainel(novo ? "Cadastrar casa" : "Corrigir casa", `
+  const painel = abrirPainel(novo ? "Cadastrar cliente" : "Corrigir cliente", `
     <form class="form" id="f-casa">
       <div class="gps-box">
-        <strong>Localização da casa</strong>
+        <strong>Localização do cliente</strong>
         <div class="gps-status" id="gps-status"></div>
         <div class="linha-btns">
           <button type="button" class="btn btn-ouro" id="usar-gps">${I.gps} Estou na porta: usar meu GPS</button>
@@ -481,15 +481,15 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
         <div class="muted pequeno">Toque no mapa ou arraste o pin para ajustar.</div>
         <label>Ou cole um link/coordenadas do Google Maps<input id="colar" placeholder="-16.5905, -39.0963"></label>
       </div>
-      <label>Nome da casa *<input name="nome_casa" required value="${esc(l.nome_casa || parada?.descricao || "")}" placeholder="Casa do Fulano, Casa Jabuticaba…"></label>
+      <label>Nome do cliente *<input name="nome_casa" required value="${esc(l.nome_casa || parada?.descricao || "")}" placeholder="Cabana Malibu, Casa do Fulano…"></label>
       <div class="duas">
         <label>Região<select name="regiao">${regioes}</select></label>
         <label>Condomínio / estrada<input name="condominio" value="${esc(l.condominio)}" placeholder="Ex.: Altos de Trancoso"></label>
       </div>
       <label>Como achar (referência)<textarea name="referencia" placeholder="Ex.: portão de madeira depois da pousada X, lado esquerdo">${esc(l.referencia)}</textarea></label>
       <div class="duas">
-        <label>Cliente / dono<input name="cliente" value="${esc(l.cliente)}"></label>
-        <label>Telefone do cliente<input name="telefone" type="tel" value="${esc(l.telefone)}"></label>
+        <label>Responsável / contato<input name="cliente" value="${esc(l.cliente)}"></label>
+        <label>Telefone<input name="telefone" type="tel" value="${esc(l.telefone)}"></label>
       </div>
       <div class="duas">
         <label>Caseiro / quem recebe<input name="caseiro" value="${esc(l.caseiro)}"></label>
@@ -498,9 +498,9 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
       <label>Observações<textarea name="obs" placeholder="Ex.: cachorro bravo, entregar só até 17h">${esc(l.obs)}</textarea></label>
       <label>Foto do portão / fachada<input type="file" name="foto" accept="image/*" capture="environment"></label>
       <img id="prev-casa" class="foto" ${l.foto_path ? `data-foto="${esc(l.foto_path)}"` : ""} hidden alt="">
-      <div class="lembrete-pin" id="lembrete-pin" ${pos ? "hidden" : ""}><strong>Falta o pin no mapa.</strong> Quando estiver na porta da casa, toque em "Estou na porta: usar meu GPS" lá em cima. Se não estiver lá agora, pode salvar assim e marcar o pin na próxima entrega.</div>
-      <button class="btn btn-ouro btn-grande" type="submit">Salvar casa</button>
-      ${!novo && ehAdmin() ? `<button class="btn btn-ruim" type="button" id="apagar-casa">Apagar casa</button>` : ""}
+      <div class="lembrete-pin" id="lembrete-pin" ${pos ? "hidden" : ""}><strong>Falta o pin no mapa.</strong> Quando estiver na porta do cliente, toque em "Estou na porta: usar meu GPS" lá em cima. Se não estiver lá agora, pode salvar assim e marcar o pin na próxima entrega.</div>
+      <button class="btn btn-ouro btn-grande" type="submit">Salvar cliente</button>
+      ${!novo && ehAdmin() ? `<button class="btn btn-ruim" type="button" id="apagar-casa">Apagar cliente</button>` : ""}
     </form>`, () => { mini?.remove(); });
   mostrarFotos(painel);
 
@@ -543,10 +543,10 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
     foto = await comprimirFoto(f); const pv = $("#prev-casa", painel); pv.src = foto; pv.hidden = false;
   };
   $("#apagar-casa", painel)?.addEventListener("click", async () => {
-    if (!confirm(`Apagar "${l.nome_casa}"? As entregas antigas ficam sem casa ligada.`)) return;
+    if (!confirm(`Apagar "${l.nome_casa}"? As entregas antigas ficam sem cliente ligado.`)) return;
     const { error } = await sb.from("locais").delete().eq("id", l.id);
     if (error) return aviso("Erro: " + error.message);
-    await carregarLocais(); fecharPainel(); render(); aviso("Casa apagada");
+    await carregarLocais(); fecharPainel(); render(); aviso("Cliente apagado");
   });
 
   $("#f-casa", painel).onsubmit = async e => {
@@ -558,7 +558,7 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
     // Evita casa repetida: outra casa a menos de 25 m
     if (pos) {
       const perto = S.locais.find(x => x.id !== l.id && temPin(x) && distanciaM(pos, x) < 25);
-      if (perto && novo && !confirm(`Já existe "${perto.nome_casa}" a ${Math.round(distanciaM(pos, perto))} m daqui. É outra casa mesmo?`)) return;
+      if (perto && novo && !confirm(`Já existe "${perto.nome_casa}" a ${Math.round(distanciaM(pos, perto))} m daqui. É outro cliente mesmo?`)) return;
     }
     // atualiza a tela na hora (mesmo sem internet)
     if (novo) {
@@ -567,7 +567,7 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
       if (parada) parada.local_id = tmp.id;
     } else Object.assign(l, dados);
     fecharPainel();
-    aviso(foto ? "Enviando foto…" : pos ? "Casa salva" : "Casa salva sem pin. Marque o pin quando estiver na porta.", 4000);
+    aviso(foto ? "Enviando foto…" : pos ? "Cliente salvo" : "Cliente salvo sem pin. Marque o pin quando estiver na porta.", 4000);
     await enfileirar({ tipo: "casa", localId: novo ? null : l.id, paradaId: parada && novo ? parada.id : null, dados, foto });
     render();
   };
@@ -583,7 +583,7 @@ async function detalheCasa(l) {
       <div class="info">
         ${linha("Região", [l.condominio, l.regiao].filter(Boolean).join(" · "))}
         ${linha("Referência", l.referencia)}
-        ${linha("Cliente", l.cliente)}
+        ${linha("Responsável", l.cliente)}
         ${l.telefone ? `<div><b>Telefone:</b> <a href="tel:${soNumeros(l.telefone)}">${esc(l.telefone)}</a></div>` : ""}
         ${linha("Caseiro", l.caseiro)}
         ${l.caseiro_tel ? `<div><b>Tel. caseiro:</b> <a href="tel:${soNumeros(l.caseiro_tel)}">${esc(l.caseiro_tel)}</a></div>` : ""}
@@ -624,10 +624,10 @@ const iconePin = () => L.divIcon({ className: "", html: '<div class="pin-mapa"><
 function telaMapa(c) {
   const regioes = [...new Set(S.locais.map(l => l.regiao).filter(Boolean))];
   const semPin = S.locais.filter(l => !temPin(l)).length;
-  c.innerHTML = `<div class="cab"><h2>Mapa das casas</h2>${semPin ? `<button class="btn-link" id="ver-sem">${semPin} casa(s) sem pin</button>` : ""}</div>
+  c.innerHTML = `<div class="cab"><h2>Mapa dos clientes</h2>${semPin ? `<button class="btn-link" id="ver-sem">${semPin} cliente(s) sem pin</button>` : ""}</div>
     <div class="chips" style="margin-bottom:10px"><button class="chip ${!S.filtroRegiao ? "ativo" : ""}" data-r="">Todas</button>${regioes.map(r => `<button class="chip ${S.filtroRegiao === r ? "ativo" : ""}" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
     <div class="mapa-full" id="mapa"></div>
-    <div class="linha-btns" style="margin-top:10px"><button class="btn" id="onde-estou">${I.gps} Onde estou</button><button class="btn btn-ouro" id="nova-aqui">+ Nova casa</button></div>`;
+    <div class="linha-btns" style="margin-top:10px"><button class="btn" id="onde-estou">${I.gps} Onde estou</button><button class="btn btn-ouro" id="nova-aqui">+ Novo cliente</button></div>`;
   $$("[data-r]", c).forEach(b => b.onclick = () => { S.filtroRegiao = b.dataset.r; render(); });
   $("#ver-sem", c)?.addEventListener("click", () => { S.aba = "casas"; S.soSemPin = true; render(); });
 
@@ -679,14 +679,14 @@ function itemCasa(l) {
   </button>`;
 }
 function telaCasas(c) {
-  c.innerHTML = `<div class="cab"><div><h2>Casas</h2><div class="muted">${S.locais.length} cadastradas · ${S.locais.filter(l => !temPin(l)).length} sem pin</div></div><button class="btn btn-ouro" id="nova">+ Nova casa</button></div>
-    <input id="busca" placeholder="Buscar casa, cliente, caseiro, condomínio…" value="${esc(S.busca)}">
+  c.innerHTML = `<div class="cab"><div><h2>Clientes</h2><div class="muted">${S.locais.length} cadastrados · ${S.locais.filter(l => !temPin(l)).length} sem pin</div></div><button class="btn btn-ouro" id="nova">+ Novo cliente</button></div>
+    <input id="busca" placeholder="Buscar cliente, caseiro, condomínio…" value="${esc(S.busca)}">
     <div class="chips" style="margin:10px 0"><button class="chip ${!S.soSemPin ? "ativo" : ""}" data-f="0">Todas</button><button class="chip ${S.soSemPin ? "ativo" : ""}" data-f="1">Só sem pin</button></div>
     <div id="lista-casas" class="lista"></div>`;
   const desenhar = () => {
     let lista = filtrarLocais(S.busca);
     if (S.soSemPin) lista = lista.filter(l => !temPin(l));
-    $("#lista-casas").innerHTML = lista.map(itemCasa).join("") || `<div class="vazio">${S.locais.length ? "Nenhuma casa encontrada." : "Nenhuma casa cadastrada ainda. Elas aparecem aqui conforme os motoristas cadastram nas entregas."}</div>`;
+    $("#lista-casas").innerHTML = lista.map(itemCasa).join("") || `<div class="vazio">${S.locais.length ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda. Eles aparecem aqui conforme os motoristas cadastram nas entregas."}</div>`;
     $$("#lista-casas [data-casa]").forEach(b => b.onclick = () => detalheCasa(localPorId(Number(b.dataset.casa))));
   };
   $("#busca").oninput = e => { S.busca = e.target.value; desenhar(); };
@@ -740,7 +740,7 @@ function editorRota(r) {
       </div>
       <div class="gps-box">
         <strong>Adicionar parada</strong>
-        <input id="r-busca" placeholder="Digite a casa, cliente ou caseiro…" autocomplete="off">
+        <input id="r-busca" placeholder="Digite o cliente ou caseiro…" autocomplete="off">
         <div id="r-sug" class="lista"></div>
         <label>O que vai nesta entrega (itens, nota, valor a receber)<textarea id="r-pedido" placeholder="Ex.: 2 cx Chandon + 6 Casillero · NF 1234 · receber R$ 980 no Pix"></textarea></label>
       </div>
@@ -758,7 +758,7 @@ function editorRota(r) {
       const l = localPorId(p.local_id);
       return `<div class="card ${p.status}"><div class="card-topo"><div class="num">${i + 1}</div>
         <div style="flex:1;display:grid;gap:4px"><div class="titulo">${esc(l?.nome_casa || p.descricao)}</div>
-        <div>${!l ? '<span class="selo sem">casa nova: motorista cadastra na entrega</span>' : !temPin(l) ? '<span class="selo sem">sem pin</span>' : `<span class="muted pequeno">${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}</span>`}</div></div></div>
+        <div>${!l ? '<span class="selo sem">cliente novo: motorista cadastra na entrega</span>' : !temPin(l) ? '<span class="selo sem">sem pin</span>' : `<span class="muted pequeno">${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}</span>`}</div></div></div>
         <textarea data-pedido="${p.id}" placeholder="Itens / nota / valor">${esc(p.pedido)}</textarea>
         <div class="linha-btns"><button class="btn" data-sobe="${i}" ${i === 0 ? "disabled" : ""}>↑ Subir</button><button class="btn" data-desce="${i}" ${i === r.paradas.length - 1 ? "disabled" : ""}>↓ Descer</button><button class="btn btn-ruim" data-tira="${p.id}">Tirar</button></div></div>`;
     }).join("") || `<div class="vazio">Nenhuma parada ainda.</div>`;
@@ -800,7 +800,7 @@ function editorRota(r) {
     if (!q) { sug.innerHTML = ""; return; }
     const achadas = filtrarLocais(q).slice(0, 6);
     sug.innerHTML = achadas.map(itemCasa).join("") +
-      `<button class="item-casa" data-nova><span class="pin-ic" style="color:var(--alerta)">+</span><span class="tx"><strong>Casa nova: "${esc(q)}"</strong><span class="muted pequeno">O motorista cadastra o pin quando chegar lá</span></span></button>`;
+      `<button class="item-casa" data-nova><span class="pin-ic" style="color:var(--alerta)">+</span><span class="tx"><strong>Cliente novo: "${esc(q)}"</strong><span class="muted pequeno">O motorista cadastra o pin quando chegar lá</span></span></button>`;
     $$("[data-casa]", sug).forEach(b => b.onclick = () => adicionar({ local_id: Number(b.dataset.casa) }));
     $("[data-nova]", sug).onclick = () => adicionar({ descricao: q });
   };
