@@ -12,7 +12,7 @@ window.VINDE_CONFIG = {
   DOMINIO_LOGIN: "entregas.vinde.app",
 
   // Regiões que aparecem no cadastro das casas
-  REGIOES: ["Trancoso", "Arraial d'Ajuda", "Caraíva", "Espelho", "Itapororoca", "Porto Seguro", "Outra"],
+  REGIOES: ["Trancoso", "Arraial d'Ajuda", "Caraíva", "Espelho", "Itapororoca", "Porto Seguro", "Santo André", "Outra"],
 
   // Centro inicial do mapa (entre Arraial e Trancoso)
   CENTRO_MAPA: [-16.545, -39.085],
