@@ -379,7 +379,7 @@ function ligarAcoesParadas(raiz) {
 function fotoRapida(p, l) {
   if (l && l.id < 0) return aviso("Esse cliente ainda está esperando internet. Tente de novo daqui a pouco.", 4000);
   const inp = document.createElement("input");
-  inp.type = "file"; inp.accept = "image/*"; inp.setAttribute("capture", "environment");
+  inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
     const arq = inp.files[0]; if (!arq) return;
     let foto;
@@ -411,7 +411,7 @@ function formEntrega(p, status) {
     <form class="form" id="f-entrega">
       <label>${status === "entregue" ? "Quem recebeu / observação (opcional)" : "O que aconteceu?"}
         <textarea name="obs" ${status === "problema" ? "required" : ""} placeholder="${status === "entregue" ? "Ex.: entregue para o caseiro Zé" : "Ex.: ninguém em casa, portão fechado"}"></textarea></label>
-      <label>Foto (opcional)<input type="file" name="foto" accept="image/*" capture="environment"></label>
+      <label>Foto (opcional)<input type="file" name="foto" accept="image/*"></label>
       <img id="prev" class="foto" hidden alt="">
       ${!temPin(localPorId(p.local_id)) ? `<div class="lembrete-pin">${localPorId(p.local_id)
         ? `<label class="check"><input type="checkbox" name="salvarPin" checked> <span><strong>Este cliente ainda não tem pin.</strong> Estou na porta: salvar o pin do cliente aqui também.</span></label>`
@@ -421,7 +421,8 @@ function formEntrega(p, status) {
   let foto = null;
   $("[name=foto]", painel).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    foto = await comprimirFoto(f); const pv = $("#prev", painel); pv.src = foto; pv.hidden = false;
+    try { foto = await comprimirFoto(f); } catch (err) { e.target.value = ""; return aviso("Não consegui usar essa foto. Tente outra ou tire pela câmera.", 6000); }
+    const pv = $("#prev", painel); pv.src = foto; pv.hidden = false;
   };
   $("#f-entrega", painel).onsubmit = async e => {
     e.preventDefault();
@@ -496,7 +497,7 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
         <label>Telefone do caseiro<input name="caseiro_tel" type="tel" value="${esc(l.caseiro_tel)}"></label>
       </div>
       <label>Observações<textarea name="obs" placeholder="Ex.: cachorro bravo, entregar só até 17h">${esc(l.obs)}</textarea></label>
-      <label>Foto do portão / fachada<input type="file" name="foto" accept="image/*" capture="environment"></label>
+      <label>Foto do portão / fachada<input type="file" name="foto" accept="image/*"></label>
       <img id="prev-casa" class="foto" ${l.foto_path ? `data-foto="${esc(l.foto_path)}"` : ""} hidden alt="">
       <div class="lembrete-pin" id="lembrete-pin" ${pos ? "hidden" : ""}><strong>Falta o pin no mapa.</strong> Quando estiver na porta do cliente, toque em "Estou na porta: usar meu GPS" lá em cima. Se não estiver lá agora, pode salvar assim e marcar o pin na próxima entrega.</div>
       <button class="btn btn-ouro btn-grande" type="submit">Salvar cliente</button>
@@ -540,7 +541,8 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
   $("#colar", painel).oninput = e => { const c = lerCoordenadas(e.target.value); if (c) definir(c, true, "Coordenadas coladas."); };
   $("[name=foto]", painel).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    foto = await comprimirFoto(f); const pv = $("#prev-casa", painel); pv.src = foto; pv.hidden = false;
+    try { foto = await comprimirFoto(f); } catch (err) { e.target.value = ""; return aviso("Não consegui usar essa foto. Tente outra ou tire pela câmera.", 6000); }
+    const pv = $("#prev-casa", painel); pv.src = foto; pv.hidden = false;
   };
   $("#apagar-casa", painel)?.addEventListener("click", async () => {
     if (!confirm(`Apagar "${l.nome_casa}"? As entregas antigas ficam sem cliente ligado.`)) return;
