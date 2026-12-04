@@ -260,10 +260,15 @@ function desenharAbas() {
 }
 
 let mapaGrande = null;
+let ultimaAba = null;
 async function render() {
   desenharAbas();
   if (mapaGrande && S.aba !== "mapa") { mapaGrande.remove(); mapaGrande = null; }
   const c = $("#conteudo");
+  // Mesma aba: a tela não pode pular para o topo depois de salvar algo
+  const mesmaAba = ultimaAba === S.aba, rolagem = window.scrollY;
+  ultimaAba = S.aba;
+  if (!mesmaAba) delete c.dataset.tela;
   try {
     if (S.aba === "hoje") await telaHoje(c);
     else if (S.aba === "mapa") telaMapa(c);
@@ -274,13 +279,23 @@ async function render() {
     console.error(e);
     c.innerHTML = `<div class="vazio">Algo deu errado: ${esc(e.message || e)}</div>`;
   }
+  if (mesmaAba) window.scrollTo(0, rolagem);
 }
 
 // ================================================================ TELA: ENTREGAS DO DIA
-function cardParada(p, n) {
+function cardParada(p, n, aberto = true) {
   const l = localPorId(p.local_id);
   const nome = l?.nome_casa || p.descricao || "Parada sem nome";
   const st = p.status;
+  if (!aberto) {
+    const onde = [l?.condominio, l?.regiao].filter(Boolean).join(" · ");
+    const sub = st === "pendente" ? onde : `${st === "entregue" ? "Entregue" : "Problema"} às ${fmtHora(p.entregue_em)}${p.obs_entrega ? " · " + p.obs_entrega : ""}`;
+    return `<article class="card fechado ${st}" data-acao="abrir" data-id="${p.id}">
+    <div class="card-topo"><div class="num">${st === "entregue" ? "✓" : st === "problema" ? "!" : n}</div>
+      <div style="flex:1;display:grid;gap:2px;min-width:0"><div class="titulo">${esc(nome)}</div>${sub ? `<div class="muted pequeno">${esc(sub)}</div>` : ""}</div>
+      <span class="abrir-seta">›</span></div>
+  </article>`;
+  }
   const pendenteFila = fila.some(o => o.paradaId === p.id);
   let selo = "";
   if (!l) selo = `<span class="selo sem">Cliente sem cadastro</span>`;
@@ -296,15 +311,16 @@ function cardParada(p, n) {
   if (temPin(l)) acoes += `<a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">${I.nav} Google Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a>`;
   if (!l) acoes += `<button class="btn btn-ouro" data-acao="cadastrar" data-id="${p.id}">${I.gps} Cadastrar cliente aqui</button><button class="btn" data-acao="ligar" data-id="${p.id}">Já está cadastrado</button>`;
   else if (!temPin(l)) acoes += `<button class="btn btn-ouro" data-acao="pin" data-id="${p.id}">${I.gps} Salvar pin aqui</button>`;
-  acoes += `<button class="btn ${l?.foto_path ? "" : "btn-ouro"}" data-acao="foto" data-id="${p.id}">${I.camera} ${l?.foto_path ? "Trocar foto do portão" : "Foto do portão"}</button>`;
+  acoes += `<button class="btn ${l?.foto_path ? "" : "btn-ouro"}" data-acao="foto" data-id="${p.id}">${I.camera} ${l?.foto_path ? "Trocar foto" : "Foto do portão"}: ${esc(nome)}</button>`;
   if (l) acoes += `<button class="btn" data-acao="casa" data-id="${p.id}">Ver / corrigir cliente</button>`;
 
   let rodape;
   if (st === "pendente") rodape = `<div class="linha-btns"><button class="btn btn-ok" data-acao="entregue" data-id="${p.id}">${I.ok} Entregue</button><button class="btn btn-ruim" data-acao="problema" data-id="${p.id}">Problema</button></div>`;
   else rodape = `<div class="linha-btns" style="align-items:center"><span class="selo ${st === "entregue" ? "ok" : "ruim"}">${st === "entregue" ? "Entregue" : "Problema"} às ${fmtHora(p.entregue_em)} · ${esc(nomePerfil(p.entregue_por))}</span>${p.obs_entrega ? `<span class="muted pequeno">${esc(p.obs_entrega)}</span>` : ""}<button class="btn-link" data-acao="reabrir" data-id="${p.id}">Desfazer</button></div>`;
 
-  return `<article class="card ${st}">
-    <div class="card-topo"><div class="num">${st === "entregue" ? "✓" : n}</div>
+  return `<article class="card aberto ${st}">
+    ${st === "pendente" ? `<div class="faixa-proxima">Entregando agora</div>` : ""}
+    <div class="card-topo"><div class="num">${st === "entregue" ? "✓" : st === "problema" ? "!" : n}</div>
       <div style="flex:1;display:grid;gap:4px"><div class="titulo">${esc(nome)}</div><div>${selo}${pendenteFila ? ' <span class="selo sem">aguardando internet</span>' : ""}</div></div></div>
     ${linhas.length ? `<div class="info">${linhas.join("")}</div>` : ""}
     ${p.pedido ? `<div class="pedido">${esc(p.pedido)}</div>` : ""}
@@ -316,9 +332,12 @@ function cardParada(p, n) {
 
 let rotasDoDia = [];
 async function telaHoje(c) {
-  c.innerHTML = `<div class="cab"><div><h2>Entregas</h2><div class="muted">${esc(fmtDia(S.dia))}</div></div>
+  if (c.dataset.tela !== "hoje-" + S.dia) {
+    c.dataset.tela = "hoje-" + S.dia;
+    c.innerHTML = `<div class="cab"><div><h2>Entregas</h2><div class="muted">${esc(fmtDia(S.dia))}</div></div>
     <input type="date" id="dia" value="${S.dia}" style="width:auto"></div><div id="rotas-dia" class="lista"><div class="vazio">Carregando…</div></div>`;
-  $("#dia").onchange = e => { S.dia = e.target.value || hoje(); render(); };
+    $("#dia").onchange = e => { S.dia = e.target.value || hoje(); S.aberta = null; render(); };
+  }
   rotasDoDia = await carregarRotas(S.dia);
   let rotas = rotasDoDia;
   if (!ehAdmin()) {
@@ -340,11 +359,24 @@ async function telaHoje(c) {
         <div class="progresso"><span style="width:${total ? feitas / total * 100 : 0}%"></span></div>
         ${pontos.length ? `<div class="linha-btns">${linksRota(pontos).map(x => `<a class="btn" href="${x.url}" target="_blank" rel="noopener">${I.mapa} ${x.rotulo}</a>`).join("")}</div>` : ""}
       </div>
-      ${r.paradas.map((p, i) => cardParada(p, i + 1)).join("") || `<div class="vazio">Rota sem paradas.</div>`}
+      ${blocoParadas(r) || `<div class="vazio">Rota sem paradas.</div>`}
     </section>`;
   }).join("");
   ligarAcoesParadas(alvo);
   mostrarFotos(alvo);
+}
+
+// Só uma parada fica aberta por vez (a próxima pendente, ou a que o motorista tocou).
+// As já entregues descem para o fim da lista, fechadas.
+function blocoParadas(r) {
+  const num = new Map(r.paradas.map((p, i) => [p.id, i + 1]));
+  const pend = r.paradas.filter(p => p.status === "pendente");
+  const feitas = r.paradas.filter(p => p.status !== "pendente");
+  const ids = r.paradas.map(p => p.id);
+  const aberta = ids.includes(S.aberta) ? S.aberta : pend[0]?.id;
+  let html = pend.map(p => cardParada(p, num.get(p.id), p.id === aberta)).join("");
+  if (feitas.length) html += `<div class="sep-feitas">Já feitas (${feitas.length})</div>` + feitas.map(p => cardParada(p, num.get(p.id), p.id === aberta)).join("");
+  return html;
 }
 
 function acharParada(id) {
@@ -355,6 +387,7 @@ function ligarAcoesParadas(raiz) {
     const p = acharParada(Number(b.dataset.id)); if (!p) return;
     const l = localPorId(p.local_id);
     const a = b.dataset.acao;
+    if (a === "abrir") { S.aberta = p.id; render().then(() => $(".card.aberto")?.scrollIntoView({ block: "start", behavior: "smooth" })); return; }
     if (a === "foto") fotoRapida(p, l);
     else if (a === "cadastrar") formCasa(null, { parada: p, gpsJa: true });
     else if (a === "pin") formCasa(l, { parada: p, gpsJa: true });
@@ -399,7 +432,8 @@ function fotoRapida(p, l) {
       S.locais.push(tmp); p.local_id = tmp.id;
     } else Object.assign(l, dados);
     await enfileirar({ tipo: "casa", localId: l ? l.id : null, paradaId: p.id, dados, foto });
-    if (dados.lat != null || l?.lat != null) aviso(dados.lat != null ? "Foto e pin salvos" : "Foto salva");
+    const nomeCli = l?.nome_casa || p.descricao || "cliente";
+    if (dados.lat != null || l?.lat != null) aviso(dados.lat != null ? `Foto e pin salvos em ${nomeCli}` : `Foto salva em ${nomeCli}`, 4000);
     render();
   };
   inp.click();
@@ -436,15 +470,19 @@ function formEntrega(p, status) {
     const casa = localPorId(p.local_id);
     const salvarPin = e.target.salvarPin?.checked && casa && casa.id > 0 && dados.lat_entrega != null;
     Object.assign(p, dados);
+    if (S.aberta === p.id) S.aberta = null;
     fecharPainel();
     await enfileirar({ tipo: "entrega", paradaId: p.id, dados, foto });
+    if (foto && casa && casa.id > 0 && !casa.foto_path) {
+      await enfileirar({ tipo: "casa", localId: casa.id, dados: {}, foto });
+    }
     if (salvarPin) {
       Object.assign(casa, { lat: dados.lat_entrega, lng: dados.lng_entrega });
       await enfileirar({ tipo: "casa", localId: casa.id, dados: { lat: dados.lat_entrega, lng: dados.lng_entrega } });
     } else if (e.target.salvarPin?.checked && dados.lat_entrega == null) {
       return aviso("Entrega salva, mas o GPS não respondeu. Use \"Salvar pin aqui\".", 6000), render();
     }
-    aviso((status === "entregue" ? "Entrega confirmada" : "Problema registrado") + (salvarPin ? " e pin do cliente salvo" : ""));
+    aviso((status === "entregue" ? "Entrega confirmada" : "Problema registrado") + ` em ${casa?.nome_casa || p.descricao || "cliente"}` + (salvarPin ? " e pin salvo" : ""), 4000);
     render();
   };
 }

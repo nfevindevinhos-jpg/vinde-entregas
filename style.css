@@ -108,3 +108,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .lembrete-pin strong{color:var(--alerta)}
 .check{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:15px;cursor:pointer}
 .check input{width:24px;height:24px;min-height:0;flex:none;margin-top:2px;accent-color:var(--ouro)}
+
+/* Entregas: só uma parada aberta por vez */
+.card.fechado{padding:10px 14px;cursor:pointer;opacity:.92}
+.card.fechado .titulo{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.fechado .num{width:30px;height:30px;font-size:14px}
+.card.fechado.entregue,.card.fechado.problema{opacity:.7}
+.abrir-seta{align-self:center;color:var(--muted);font-size:22px;line-height:1}
+.card.aberto.pendente{border:2px solid var(--ouro);box-shadow:0 0 0 3px rgba(212,170,90,.15)}
+.faixa-proxima{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ouro2)}
+.sep-feitas{margin:8px 2px 0;font-size:13px;font-weight:700;color:var(--muted)}
