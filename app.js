@@ -55,7 +55,7 @@ const S = {
   diaRotas: hoje(),
   filtroRegiao: "",
   busca: "",
-  soSemPin: false
+  filtroCasas: "todos"
 };
 const ehAdmin = () => S.perfil?.papel === "admin";
 const nomePerfil = id => S.perfis.find(p => p.id === id)?.nome || "—";
@@ -669,7 +669,7 @@ function telaMapa(c) {
     <div class="mapa-full" id="mapa"></div>
     <div class="linha-btns" style="margin-top:10px"><button class="btn" id="onde-estou">${I.gps} Onde estou</button><button class="btn btn-ouro" id="nova-aqui">+ Novo cliente</button></div>`;
   $$("[data-r]", c).forEach(b => b.onclick = () => { S.filtroRegiao = b.dataset.r; render(); });
-  $("#ver-sem", c)?.addEventListener("click", () => { S.aba = "casas"; S.soSemPin = true; render(); });
+  $("#ver-sem", c)?.addEventListener("click", () => { S.aba = "casas"; S.filtroCasas = "sempin"; render(); });
 
   if (mapaGrande) mapaGrande.remove();
   const cam = camadasMapa();
@@ -715,22 +715,29 @@ function filtrarLocais(q) {
 function itemCasa(l) {
   return `<button class="item-casa" data-casa="${l.id}">
     <span class="pin-ic" style="color:${temPin(l) ? "var(--ouro2)" : "var(--alerta)"}">${I.pin}</span>
-    <span class="tx"><strong>${esc(l.nome_casa)}</strong><span class="muted pequeno">${esc([l.cliente, l.condominio, l.regiao].filter(Boolean).join(" · "))}${temPin(l) ? "" : " · sem pin"}</span></span>
+    <span class="tx"><strong>${esc(l.nome_casa)}</strong><span class="muted pequeno">${esc([l.cliente, l.condominio, l.regiao].filter(Boolean).join(" · "))}${temPin(l) ? "" : " · sem pin"}${l.foto_path ? "" : " · sem foto"}</span></span>
   </button>`;
 }
+const FILTROS_CASAS = [
+  ["todos", "Todos", () => true],
+  ["compin", "Com pin", l => temPin(l)],
+  ["faltafoto", "Com pin, falta foto", l => temPin(l) && !l.foto_path],
+  ["sempin", "Sem pin", l => !temPin(l)],
+  ["completos", "Pin e foto ok", l => temPin(l) && !!l.foto_path]
+];
 function telaCasas(c) {
   c.innerHTML = `<div class="cab"><div><h2>Clientes</h2><div class="muted">${S.locais.length} cadastrados · ${S.locais.filter(l => !temPin(l)).length} sem pin</div></div><button class="btn btn-ouro" id="nova">+ Novo cliente</button></div>
     <input id="busca" placeholder="Buscar cliente, caseiro, condomínio…" value="${esc(S.busca)}">
-    <div class="chips" style="margin:10px 0"><button class="chip ${!S.soSemPin ? "ativo" : ""}" data-f="0">Todas</button><button class="chip ${S.soSemPin ? "ativo" : ""}" data-f="1">Só sem pin</button></div>
+    <div class="chips" style="margin:10px 0">${FILTROS_CASAS.map(([id, nome, f]) => `<button class="chip ${S.filtroCasas === id ? "ativo" : ""}" data-f="${id}">${nome} (${S.locais.filter(f).length})</button>`).join("")}</div>
     <div id="lista-casas" class="lista"></div>`;
   const desenhar = () => {
-    let lista = filtrarLocais(S.busca);
-    if (S.soSemPin) lista = lista.filter(l => !temPin(l));
+    const filtro = FILTROS_CASAS.find(f => f[0] === S.filtroCasas) || FILTROS_CASAS[0];
+    const lista = filtrarLocais(S.busca).filter(filtro[2]);
     $("#lista-casas").innerHTML = lista.map(itemCasa).join("") || `<div class="vazio">${S.locais.length ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda. Eles aparecem aqui conforme os motoristas cadastram nas entregas."}</div>`;
     $$("#lista-casas [data-casa]").forEach(b => b.onclick = () => detalheCasa(localPorId(Number(b.dataset.casa))));
   };
   $("#busca").oninput = e => { S.busca = e.target.value; desenhar(); };
-  $$("[data-f]", c).forEach(b => b.onclick = () => { S.soSemPin = b.dataset.f === "1"; render(); });
+  $$("[data-f]", c).forEach(b => b.onclick = () => { S.filtroCasas = b.dataset.f; render(); });
   $("#nova").onclick = () => formCasa(null);
   desenhar();
 }
