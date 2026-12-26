@@ -727,17 +727,12 @@ function telaMapa(c) {
 
   const lista = S.locais.filter(l => temPin(l) && (!S.filtroRegiao || l.regiao === S.filtroRegiao));
   const pts = [], pins = {};
-  // Pins próximos viram uma bolinha com o número; ao aproximar eles se separam
-  const grupo = L.markerClusterGroup
-    ? L.markerClusterGroup({ maxClusterRadius: 44, showCoverageOnHover: false, iconCreateFunction: g => L.divIcon({ className: "", html: `<div class="pin-grupo">${g.getChildCount()}</div>`, iconSize: [42, 42] }) })
-    : L.layerGroup();
-  grupo.addTo(mapaGrande);
   for (const l of lista) {
     const div = document.createElement("div");
     div.innerHTML = `<strong>${esc(l.nome_casa)}</strong><br>${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}${l.referencia ? `<div class="ref-balao">${esc(l.referencia)}</div>` : ""}
       <div class="linha-btns" style="margin-top:8px"><a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a><button class="btn" data-det>Detalhes</button></div>`;
     $("[data-det]", div).onclick = () => detalheCasa(l);
-    pins[l.id] = L.marker([l.lat, l.lng], { icon: iconePin(), title: l.nome_casa }).bindPopup(div).addTo(grupo);
+    pins[l.id] = L.marker([l.lat, l.lng], { icon: iconePin(), title: l.nome_casa }).bindPopup(div).addTo(mapaGrande);
     pts.push([l.lat, l.lng]);
   }
   if (pts.length) mapaGrande.fitBounds(pts, { padding: [30, 30], maxZoom: 16, animate: false });
@@ -746,7 +741,7 @@ function telaMapa(c) {
   const irPara = l => {
     const pin = pins[l.id]; if (!pin) return;
     mapaGrande.setView([l.lat, l.lng], 18, { animate: false });
-    if (grupo.zoomToShowLayer) grupo.zoomToShowLayer(pin, () => pin.openPopup()); else pin.openPopup();
+    pin.openPopup();
   };
   const bm = $("#busca-mapa", c), rm = $("#res-mapa", c);
   bm.oninput = () => {

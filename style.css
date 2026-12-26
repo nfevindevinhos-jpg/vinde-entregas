@@ -119,7 +119,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .faixa-proxima{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ouro2)}
 .sep-feitas{margin:8px 2px 0;font-size:13px;font-weight:700;color:var(--muted)}
 
-/* Lista com miniatura, detalhes e mapa agrupado */
+/* Lista com miniatura, detalhes e busca no mapa */
 .mini{flex:none;position:relative;width:56px;height:56px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--card2)}
 .mini svg{width:22px;height:22px}
 .mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -131,7 +131,6 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .busca-mapa{position:relative;z-index:5}
 .res-mapa{position:absolute;left:0;right:0;top:calc(100% + 6px);max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--ouro);border-radius:12px;box-shadow:var(--sombra)}
 .res-mapa button{display:grid;gap:2px;width:100%;min-height:52px;padding:10px 14px;text-align:left;background:none;border:0;border-bottom:1px solid var(--linha);color:var(--ink);font:inherit;cursor:pointer}
-.pin-grupo{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--ouro);color:#1a1307;border:3px solid #14110d;font:800 15px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .cab.junto{flex-wrap:nowrap;align-items:center}
 .leaflet-popup-content a.btn{color:var(--ink)}
 .leaflet-popup-content a.btn-ouro{color:#1a1307}
