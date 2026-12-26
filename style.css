@@ -83,8 +83,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .pin-ic svg{width:18px;height:18px}
 
 /* Mapa */
-.mapa-full{height:calc(100dvh - var(--topo) - var(--abas) - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:340px;border-radius:var(--raio);overflow:hidden;border:1px solid var(--linha)}
-.mapa-mini{height:260px;border-radius:12px;overflow:hidden;border:1px solid var(--linha)}
+.mapa-full{height:calc(100dvh - var(--topo) - var(--abas) - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:340px;border-radius:var(--raio);overflow:hidden;isolation:isolate;border:1px solid var(--linha)}
+.mapa-mini{height:260px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid var(--linha)}
 .leaflet-popup-content{font:14px/1.4 system-ui;margin:12px 14px}
 .leaflet-popup-content .btn{min-height:38px;font-size:13px;padding:0 10px}
 .pin-mapa{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--ouro);border:3px solid #14110d;box-shadow:0 2px 6px rgba(0,0,0,.5)}
