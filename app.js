@@ -719,9 +719,11 @@ function telaMapa(c) {
 
   if (mapaGrande) mapaGrande.remove();
   const cam = camadasMapa();
-  mapaGrande = L.map("mapa").setView(CFG.CENTRO_MAPA, CFG.ZOOM_MAPA);
+  mapaGrande = L.map("mapa", { zoomControl: false }).setView(CFG.CENTRO_MAPA, CFG.ZOOM_MAPA);
   cam.satelite.addTo(mapaGrande);
-  L.control.layers({ "Satélite": cam.satelite, "Ruas": cam.ruas }).addTo(mapaGrande);
+  // botões embaixo, para não cobrir o balão do cliente
+  L.control.zoom({ position: "bottomleft" }).addTo(mapaGrande);
+  L.control.layers({ "Satélite": cam.satelite, "Ruas": cam.ruas }, null, { position: "bottomright" }).addTo(mapaGrande);
 
   const lista = S.locais.filter(l => temPin(l) && (!S.filtroRegiao || l.regiao === S.filtroRegiao));
   const pts = [], pins = {};
@@ -732,7 +734,7 @@ function telaMapa(c) {
   grupo.addTo(mapaGrande);
   for (const l of lista) {
     const div = document.createElement("div");
-    div.innerHTML = `<strong>${esc(l.nome_casa)}</strong><br>${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}${l.referencia ? `<br><span>${esc(l.referencia)}</span>` : ""}
+    div.innerHTML = `<strong>${esc(l.nome_casa)}</strong><br>${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}${l.referencia ? `<div class="ref-balao">${esc(l.referencia)}</div>` : ""}
       <div class="linha-btns" style="margin-top:8px"><a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a><button class="btn" data-det>Detalhes</button></div>`;
     $("[data-det]", div).onclick = () => detalheCasa(l);
     pins[l.id] = L.marker([l.lat, l.lng], { icon: iconePin(), title: l.nome_casa }).bindPopup(div).addTo(grupo);

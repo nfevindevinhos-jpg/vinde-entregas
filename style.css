@@ -133,3 +133,6 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .res-mapa button{display:grid;gap:2px;width:100%;min-height:52px;padding:10px 14px;text-align:left;background:none;border:0;border-bottom:1px solid var(--linha);color:var(--ink);font:inherit;cursor:pointer}
 .pin-grupo{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--ouro);color:#1a1307;border:3px solid #14110d;font:800 15px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .cab.junto{flex-wrap:nowrap;align-items:center}
+.leaflet-popup-content a.btn{color:var(--ink)}
+.leaflet-popup-content a.btn-ouro{color:#1a1307}
+.ref-balao{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
