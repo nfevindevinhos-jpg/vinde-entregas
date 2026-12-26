@@ -61,6 +61,17 @@ const ehAdmin = () => S.perfil?.papel === "admin";
 const nomePerfil = id => S.perfis.find(p => p.id === id)?.nome || "—";
 const localPorId = id => S.locais.find(l => l.id === id);
 const temPin = l => l && l.lat != null && l.lng != null;
+// CPF e CNPJ aparecem só para o admin; o motorista vê o resto do texto
+const RE_DOC = /\s*\((?:CPF|CNPJ)[^)]*\)/gi;
+const semDoc = t => String(t ?? "").replace(RE_DOC, "").trim();
+const clienteVisivel = l => ehAdmin() ? l?.cliente : semDoc(l?.cliente);
+const ondeFica = l => [l?.condominio, l?.regiao].filter(Boolean).join(" · ");
+const regioesEmUso = () => {
+  const usadas = [...new Set(S.locais.map(l => l.regiao).filter(Boolean))];
+  const pos = x => { const i = CFG.REGIOES.indexOf(x); return i < 0 ? 99 : i; };
+  return usadas.sort((a, b) => pos(a) - pos(b));
+};
+const mostrarChipAtivo = raiz => $$(".chips", raiz).forEach(cx => { const a = $(".chip.ativo", cx); if (a) cx.scrollLeft = a.offsetLeft - cx.offsetLeft - 40; });
 
 // ---------------------------------------------------------------- links de navegação
 const linkMaps = l => `https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}&travelmode=driving`;
@@ -139,6 +150,34 @@ async function mostrarFotos(raiz) {
     if (u) { img.src = u; img.hidden = false; }
   }
 }
+
+// Miniaturas da lista: baixa a foto só quando ela aparece na tela, reduz e guarda no celular
+const miniaturas = {};
+async function urlMiniatura(caminho) {
+  if (miniaturas[caminho]) return miniaturas[caminho];
+  const chave = new URL("mini/" + caminho, location.href).href;
+  const cofre = await caches.open("vinde-mini").catch(() => null);
+  let blob = await (await cofre?.match(chave))?.blob();
+  if (!blob) {
+    const u = await urlFoto(caminho); if (!u) return null;
+    const resp = await fetch(u); if (!resp.ok) return null;
+    const img = await createImageBitmap(await resp.blob());
+    const lado = Math.min(img.width, img.height), cv = document.createElement("canvas");
+    cv.width = cv.height = 144;
+    cv.getContext("2d").drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 144, 144);
+    blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.75));
+    if (!blob) return null;
+    await cofre?.put(chave, new Response(blob)).catch(() => { });
+  }
+  return (miniaturas[caminho] = URL.createObjectURL(blob));
+}
+const olheiro = new IntersectionObserver(vistos => vistos.forEach(async v => {
+  if (!v.isIntersecting) return;
+  olheiro.unobserve(v.target);
+  const img = $("[data-mini]", v.target);
+  try { const u = await urlMiniatura(img.dataset.mini); if (u) { img.src = u; img.hidden = false; } } catch { }
+}), { rootMargin: "150px" });
+const mostrarMiniaturas = raiz => $$("[data-mini]", raiz).forEach(i => olheiro.observe(i.parentElement)); // observa a moldura: imagem escondida nunca "aparece"
 
 // ---------------------------------------------------------------- fila offline
 // Em Trancoso o sinal cai muito: tudo que o motorista salva entra numa fila
@@ -301,7 +340,7 @@ function cardParada(p, n, aberto = true) {
   if (!l) selo = `<span class="selo sem">Cliente sem cadastro</span>`;
   else if (!temPin(l)) selo = `<span class="selo sem">Sem pin no mapa</span>`;
   const linhas = [];
-  if (l?.cliente) linhas.push(`<div><b>Cliente:</b> ${esc(l.cliente)}</div>`);
+  if (clienteVisivel(l)) linhas.push(`<div><b>Cliente:</b> ${esc(clienteVisivel(l))}</div>`);
   if (l?.condominio || l?.regiao) linhas.push(`<div><b>Onde:</b> ${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}</div>`);
   if (l?.referencia) linhas.push(`<div><b>Referência:</b> ${esc(l.referencia)}</div>`);
   if (l?.caseiro || l?.caseiro_tel) linhas.push(`<div><b>Recebe:</b> ${esc(l.caseiro || "")} ${l.caseiro_tel ? `<a href="tel:${soNumeros(l.caseiro_tel)}">${esc(l.caseiro_tel)}</a>` : ""}</div>`);
@@ -496,6 +535,7 @@ function escolherCasa(aoEscolher) {
     const lista = filtrarLocais($("#b-casa", painel).value).slice(0, 40);
     $("#res-casa", painel).innerHTML = lista.map(l => itemCasa(l)).join("") || `<div class="vazio">Nenhum cliente encontrado.</div>`;
     $$("[data-casa]", painel).forEach(b => b.onclick = () => aoEscolher(localPorId(Number(b.dataset.casa))));
+    mostrarMiniaturas(painel);
   };
   $("#b-casa", painel).oninput = desenhar; desenhar();
 }
@@ -510,24 +550,22 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
   const regioes = CFG.REGIOES.map(r => `<option ${r === (l.regiao || "Trancoso") ? "selected" : ""}>${esc(r)}</option>`).join("");
   const painel = abrirPainel(novo ? "Cadastrar cliente" : "Corrigir cliente", `
     <form class="form" id="f-casa">
-      <div class="gps-box">
-        <strong>Localização do cliente</strong>
-        <div class="gps-status" id="gps-status"></div>
-        <div class="linha-btns">
-          <button type="button" class="btn btn-ouro" id="usar-gps">${I.gps} Estou na porta: usar meu GPS</button>
-        </div>
-        <div class="mapa-mini" id="mapa-mini"></div>
-        <div class="muted pequeno">Toque no mapa ou arraste o pin para ajustar.</div>
-        <label>Ou cole um link/coordenadas do Google Maps<input id="colar" placeholder="-16.5905, -39.0963"></label>
-      </div>
       <label>Nome do cliente *<input name="nome_casa" required value="${esc(l.nome_casa || parada?.descricao || "")}" placeholder="Cabana Malibu, Casa do Fulano…"></label>
       <div class="duas">
         <label>Região<select name="regiao">${regioes}</select></label>
         <label>Condomínio / estrada<input name="condominio" value="${esc(l.condominio)}" placeholder="Ex.: Altos de Trancoso"></label>
       </div>
+      <div class="gps-box">
+        <strong>Localização do cliente</strong>
+        <label>Cole o link ou as coordenadas do Google Maps<input id="colar" placeholder="Link do Maps ou -16.5905, -39.0963" autocomplete="off"></label>
+        <button type="button" class="btn ${gpsJa ? "btn-ouro" : ""}" id="usar-gps">${I.gps} Estou na porta: usar meu GPS</button>
+        <div class="gps-status" id="gps-status"></div>
+        <div class="mapa-mini" id="mapa-mini"></div>
+        <div class="muted pequeno">Toque no mapa ou arraste o pin para ajustar.</div>
+      </div>
       <label>Como achar (referência)<textarea name="referencia" placeholder="Ex.: portão de madeira depois da pousada X, lado esquerdo">${esc(l.referencia)}</textarea></label>
       <div class="duas">
-        <label>Responsável / contato<input name="cliente" value="${esc(l.cliente)}"></label>
+        <label>Responsável / contato<input name="cliente" value="${esc(clienteVisivel(l))}"></label>
         <label>Telefone<input name="telefone" type="tel" value="${esc(l.telefone)}"></label>
       </div>
       <div class="duas">
@@ -576,7 +614,8 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
   $("#usar-gps", painel).onclick = usarGPS;
   if (gpsJa && !pos) usarGPS();
 
-  $("#colar", painel).oninput = e => { const c = lerCoordenadas(e.target.value); if (c) definir(c, true, "Coordenadas coladas."); };
+  $("#colar", painel).oninput = e => { const c = lerCoordenadas(e.target.value); if (c) definir(c, true, "Localização colada.");
+    else if (/goo\.gl/i.test(e.target.value)) status.innerHTML = `<span style="color:var(--alerta)">Esse link curto não traz a localização. Abra no Google Maps, segure o dedo no pin e copie as coordenadas.</span>`; };
   $("[name=foto]", painel).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try { foto = await comprimirFoto(f); } catch (err) { e.target.value = ""; return aviso("Não consegui usar essa foto. Tente outra ou tire pela câmera.", 6000); }
@@ -594,6 +633,8 @@ function formCasa(local, { parada = null, gpsJa = false, latlng = null } = {}) {
     const f = e.target;
     const dados = {};
     for (const k of ["nome_casa", "regiao", "condominio", "referencia", "cliente", "telefone", "caseiro", "caseiro_tel", "obs"]) dados[k] = f[k].value.trim() || null;
+    // o motorista não vê o CPF/CNPJ, então ele é mantido ao salvar
+    if (!ehAdmin() && l.cliente) dados.cliente = (dados.cliente || "") === semDoc(l.cliente) ? l.cliente : ((dados.cliente || "") + (l.cliente.match(RE_DOC) || []).join("")).trim() || null;
     if (pos) { dados.lat = pos.lat; dados.lng = pos.lng; }
     // Evita casa repetida: outra casa a menos de 25 m
     if (pos) {
@@ -619,19 +660,21 @@ async function detalheCasa(l) {
   const linha = (rot, v) => v ? `<div><b>${rot}:</b> ${esc(v)}</div>` : "";
   const painel = abrirPainel(l.nome_casa, `
     <div class="lista">
-      ${l.foto_path ? `<img class="foto" data-foto="${esc(l.foto_path)}" alt="Portão" hidden>` : ""}
       <div class="info">
-        ${linha("Região", [l.condominio, l.regiao].filter(Boolean).join(" · "))}
-        ${linha("Referência", l.referencia)}
-        ${linha("Responsável", l.cliente)}
+        ${ondeFica(l) ? `<div class="muted">${esc(ondeFica(l))}</div>` : ""}
+        ${temPin(l) ? "" : `<div><span class="selo sem">Sem pin no mapa</span></div>`}
+      </div>
+      ${temPin(l) ? `<div class="linha-btns"><a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">${I.nav} Google Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a></div>` : ""}
+      ${l.referencia ? `<div class="pedido"><b class="muted">Como achar:</b> ${esc(l.referencia)}</div>` : ""}
+      ${l.foto_path ? `<button type="button" class="foto-det" id="foto-det" aria-label="Aumentar foto do portão"><img class="foto" data-foto="${esc(l.foto_path)}" alt="Portão" hidden><span>Toque para ampliar</span></button>` : ""}
+      <div class="info">
+        ${linha("Responsável", clienteVisivel(l))}
         ${l.telefone ? `<div><b>Telefone:</b> <a href="tel:${soNumeros(l.telefone)}">${esc(l.telefone)}</a></div>` : ""}
         ${linha("Caseiro", l.caseiro)}
         ${l.caseiro_tel ? `<div><b>Tel. caseiro:</b> <a href="tel:${soNumeros(l.caseiro_tel)}">${esc(l.caseiro_tel)}</a></div>` : ""}
         ${linha("Obs", l.obs)}
-        ${temPin(l) ? "" : `<div><span class="selo sem">Sem pin no mapa</span></div>`}
       </div>
       <div class="linha-btns">
-        ${temPin(l) ? `<a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">${I.nav} Google Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a>` : ""}
         <button class="btn" id="editar">Corrigir dados / pin</button>
         ${temPin(l) ? `<button class="btn" id="copiar">Copiar localização</button>` : ""}
       </div>
@@ -640,6 +683,8 @@ async function detalheCasa(l) {
       <div id="hist" class="info muted">Carregando…</div>
     </div>`);
   mostrarFotos(painel);
+  const fd = $("#foto-det", painel);
+  if (fd) fd.onclick = () => { const g = fd.classList.toggle("grande"); $("span", fd).textContent = g ? "Toque para diminuir" : "Toque para ampliar"; };
   $("#editar", painel).onclick = () => formCasa(l);
   $("#copiar", painel)?.addEventListener("click", async () => {
     const txt = `${l.nome_casa}\n${linkVerNoMaps(l)}`;
@@ -662,14 +707,15 @@ function camadasMapa() {
 const iconePin = () => L.divIcon({ className: "", html: '<div class="pin-mapa"></div>', iconSize: [28, 28], iconAnchor: [14, 28], popupAnchor: [0, -26] });
 
 function telaMapa(c) {
-  const regioes = [...new Set(S.locais.map(l => l.regiao).filter(Boolean))];
   const semPin = S.locais.filter(l => !temPin(l)).length;
-  c.innerHTML = `<div class="cab"><h2>Mapa dos clientes</h2>${semPin ? `<button class="btn-link" id="ver-sem">${semPin} cliente(s) sem pin</button>` : ""}</div>
-    <div class="chips" style="margin-bottom:10px"><button class="chip ${!S.filtroRegiao ? "ativo" : ""}" data-r="">Todas</button>${regioes.map(r => `<button class="chip ${S.filtroRegiao === r ? "ativo" : ""}" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
+  c.innerHTML = `<div class="cab junto"><h2>Mapa</h2>${semPin ? `<button class="btn-link" id="ver-sem">${semPin} clientes sem pin ›</button>` : ""}</div>
+    <div class="busca-mapa"><input id="busca-mapa" type="search" placeholder="Buscar cliente no mapa…" autocomplete="off"><div id="res-mapa" class="res-mapa" hidden></div></div>
+    <div class="chips" style="margin:10px 0"><button class="chip ${!S.filtroRegiao ? "ativo" : ""}" data-r="">Todas</button>${regioesEmUso().map(r => `<button class="chip ${S.filtroRegiao === r ? "ativo" : ""}" data-r="${esc(r)}">${esc(r)}</button>`).join("")}</div>
     <div class="mapa-full" id="mapa"></div>
     <div class="linha-btns" style="margin-top:10px"><button class="btn" id="onde-estou">${I.gps} Onde estou</button><button class="btn btn-ouro" id="nova-aqui">+ Novo cliente</button></div>`;
   $$("[data-r]", c).forEach(b => b.onclick = () => { S.filtroRegiao = b.dataset.r; render(); });
-  $("#ver-sem", c)?.addEventListener("click", () => { S.aba = "casas"; S.filtroCasas = "sempin"; render(); });
+  mostrarChipAtivo(c);
+  $("#ver-sem", c)?.addEventListener("click", () => { S.aba = "casas"; S.filtroCasas = "sempin"; S.regiaoCasas = ""; render(); });
 
   if (mapaGrande) mapaGrande.remove();
   const cam = camadasMapa();
@@ -678,17 +724,42 @@ function telaMapa(c) {
   L.control.layers({ "Satélite": cam.satelite, "Ruas": cam.ruas }).addTo(mapaGrande);
 
   const lista = S.locais.filter(l => temPin(l) && (!S.filtroRegiao || l.regiao === S.filtroRegiao));
-  const pts = [];
+  const pts = [], pins = {};
+  // Pins próximos viram uma bolinha com o número; ao aproximar eles se separam
+  const grupo = L.markerClusterGroup
+    ? L.markerClusterGroup({ maxClusterRadius: 44, showCoverageOnHover: false, iconCreateFunction: g => L.divIcon({ className: "", html: `<div class="pin-grupo">${g.getChildCount()}</div>`, iconSize: [42, 42] }) })
+    : L.layerGroup();
+  grupo.addTo(mapaGrande);
   for (const l of lista) {
     const div = document.createElement("div");
     div.innerHTML = `<strong>${esc(l.nome_casa)}</strong><br>${esc([l.condominio, l.regiao].filter(Boolean).join(" · "))}${l.referencia ? `<br><span>${esc(l.referencia)}</span>` : ""}
       <div class="linha-btns" style="margin-top:8px"><a class="btn btn-ouro" href="${linkMaps(l)}" target="_blank" rel="noopener">Maps</a><a class="btn" href="${linkWaze(l)}" target="_blank" rel="noopener">Waze</a><button class="btn" data-det>Detalhes</button></div>`;
     $("[data-det]", div).onclick = () => detalheCasa(l);
-    L.marker([l.lat, l.lng], { icon: iconePin(), title: l.nome_casa }).addTo(mapaGrande).bindPopup(div);
+    pins[l.id] = L.marker([l.lat, l.lng], { icon: iconePin(), title: l.nome_casa }).bindPopup(div).addTo(grupo);
     pts.push([l.lat, l.lng]);
   }
-  if (pts.length) mapaGrande.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
+  if (pts.length) mapaGrande.fitBounds(pts, { padding: [30, 30], maxZoom: 16, animate: false });
   setTimeout(() => mapaGrande?.invalidateSize(), 200);
+
+  const irPara = l => {
+    const pin = pins[l.id]; if (!pin) return;
+    mapaGrande.setView([l.lat, l.lng], 18, { animate: false });
+    if (grupo.zoomToShowLayer) grupo.zoomToShowLayer(pin, () => pin.openPopup()); else pin.openPopup();
+  };
+  const bm = $("#busca-mapa", c), rm = $("#res-mapa", c);
+  bm.oninput = () => {
+    const achados = bm.value.trim() ? filtrarLocais(bm.value).slice(0, 8) : [];
+    rm.hidden = !bm.value.trim();
+    rm.innerHTML = achados.map(l => `<button type="button" data-ir="${l.id}"><strong>${esc(l.nome_casa)}</strong><span class="muted pequeno">${esc(ondeFica(l))}${temPin(l) ? "" : " · sem pin"}</span></button>`).join("") || `<div class="muted" style="padding:12px 14px">Nenhum cliente encontrado.</div>`;
+    $$("[data-ir]", rm).forEach(b => b.onclick = () => {
+      const l = localPorId(Number(b.dataset.ir));
+      rm.hidden = true; bm.value = l.nome_casa; bm.blur();
+      if (!temPin(l)) return detalheCasa(l);
+      if (pins[l.id]) return irPara(l);
+      S.filtroRegiao = ""; S.irNoMapa = l.id; render(); // estava escondido pelo filtro de região
+    });
+  };
+  if (S.irNoMapa) { const l = localPorId(S.irNoMapa); S.irNoMapa = null; if (l) { bm.value = l.nome_casa; setTimeout(() => mapaGrande && irPara(l), 350); } }
 
   let euMarcador;
   $("#onde-estou", c).onclick = async () => {
@@ -713,9 +784,10 @@ function filtrarLocais(q) {
   });
 }
 function itemCasa(l) {
+  const faltas = [temPin(l) ? "" : "sem pin", l.foto_path ? "" : "sem foto"].filter(Boolean);
   return `<button class="item-casa" data-casa="${l.id}">
-    <span class="pin-ic" style="color:${temPin(l) ? "var(--ouro2)" : "var(--alerta)"}">${I.pin}</span>
-    <span class="tx"><strong>${esc(l.nome_casa)}</strong><span class="muted pequeno">${esc([l.cliente, l.condominio, l.regiao].filter(Boolean).join(" · "))}${temPin(l) ? "" : " · sem pin"}${l.foto_path ? "" : " · sem foto"}</span></span>
+    <span class="mini" style="color:${temPin(l) ? "var(--ouro2)" : "var(--alerta)"}">${I.pin}${l.foto_path ? `<img data-mini="${esc(l.foto_path)}" alt="" hidden>` : ""}</span>
+    <span class="tx"><strong>${esc(l.nome_casa)}</strong><span class="muted pequeno">${esc(ondeFica(l))}</span>${faltas.length ? `<span>${faltas.map(f => `<span class="selo sem">${f}</span>`).join(" ")}</span>` : ""}</span>
   </button>`;
 }
 const FILTROS_CASAS = [
@@ -726,18 +798,23 @@ const FILTROS_CASAS = [
   ["completos", "Pin e foto ok", l => temPin(l) && !!l.foto_path]
 ];
 function telaCasas(c) {
-  c.innerHTML = `<div class="cab"><div><h2>Clientes</h2><div class="muted">${S.locais.length} cadastrados · ${S.locais.filter(l => !temPin(l)).length} sem pin</div></div><button class="btn btn-ouro" id="nova">+ Novo cliente</button></div>
+  const naRegiao = l => !S.regiaoCasas || l.regiao === S.regiaoCasas;
+  c.innerHTML = `<div class="cab junto"><div><h2>Clientes</h2><div class="muted">${S.locais.length} cadastrados · ${S.locais.filter(l => !temPin(l)).length} sem pin</div></div><button class="btn btn-ouro" id="nova">+ Novo cliente</button></div>
     <input id="busca" placeholder="Buscar cliente, caseiro, condomínio…" value="${esc(S.busca)}">
-    <div class="chips" style="margin:10px 0">${FILTROS_CASAS.map(([id, nome, f]) => `<button class="chip ${S.filtroCasas === id ? "ativo" : ""}" data-f="${id}">${nome} (${S.locais.filter(f).length})</button>`).join("")}</div>
+    <div class="chips" style="margin:10px 0 6px"><button class="chip ${!S.regiaoCasas ? "ativo" : ""}" data-rc="">Todas as regiões</button>${regioesEmUso().map(r => `<button class="chip ${S.regiaoCasas === r ? "ativo" : ""}" data-rc="${esc(r)}">${esc(r)} (${S.locais.filter(l => l.regiao === r).length})</button>`).join("")}</div>
+    <div class="chips" style="margin:0 0 10px">${FILTROS_CASAS.map(([id, nome, f]) => `<button class="chip fina ${(S.filtroCasas || "todos") === id ? "ativo" : ""}" data-f="${id}">${nome} (${S.locais.filter(naRegiao).filter(f).length})</button>`).join("")}</div>
     <div id="lista-casas" class="lista"></div>`;
   const desenhar = () => {
     const filtro = FILTROS_CASAS.find(f => f[0] === S.filtroCasas) || FILTROS_CASAS[0];
-    const lista = filtrarLocais(S.busca).filter(filtro[2]);
+    const lista = filtrarLocais(S.busca).filter(naRegiao).filter(filtro[2]);
     $("#lista-casas").innerHTML = lista.map(itemCasa).join("") || `<div class="vazio">${S.locais.length ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda. Eles aparecem aqui conforme os motoristas cadastram nas entregas."}</div>`;
     $$("#lista-casas [data-casa]").forEach(b => b.onclick = () => detalheCasa(localPorId(Number(b.dataset.casa))));
+    mostrarMiniaturas($("#lista-casas"));
   };
   $("#busca").oninput = e => { S.busca = e.target.value; desenhar(); };
   $$("[data-f]", c).forEach(b => b.onclick = () => { S.filtroCasas = b.dataset.f; render(); });
+  $$("[data-rc]", c).forEach(b => b.onclick = () => { S.regiaoCasas = b.dataset.rc; render(); });
+  mostrarChipAtivo(c);
   $("#nova").onclick = () => formCasa(null);
   desenhar();
 }

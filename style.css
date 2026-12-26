@@ -83,7 +83,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .pin-ic svg{width:18px;height:18px}
 
 /* Mapa */
-.mapa-full{height:calc(100dvh - var(--topo) - var(--abas) - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:340px;border-radius:var(--raio);overflow:hidden;isolation:isolate;border:1px solid var(--linha)}
+.mapa-full{height:calc(100dvh - var(--topo) - var(--abas) - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:340px;border-radius:var(--raio);overflow:hidden;isolation:isolate;border:1px solid var(--linha)}
 .mapa-mini{height:260px;border-radius:12px;overflow:hidden;isolation:isolate;border:1px solid var(--linha)}
 .leaflet-popup-content{font:14px/1.4 system-ui;margin:12px 14px}
 .leaflet-popup-content .btn{min-height:38px;font-size:13px;padding:0 10px}
@@ -118,3 +118,18 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .card.aberto.pendente{border:2px solid var(--ouro);box-shadow:0 0 0 3px rgba(212,170,90,.15)}
 .faixa-proxima{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ouro2)}
 .sep-feitas{margin:8px 2px 0;font-size:13px;font-weight:700;color:var(--muted)}
+
+/* Lista com miniatura, detalhes e mapa agrupado */
+.mini{flex:none;position:relative;width:56px;height:56px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--card2)}
+.mini svg{width:22px;height:22px}
+.mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.chip.fina{min-height:36px;font-size:13px;padding:0 12px}
+.foto-det{display:block;position:relative;width:100%;padding:0;border:0;border-radius:10px;background:var(--card2);overflow:hidden;cursor:pointer;font:inherit}
+.foto-det .foto{height:170px;object-fit:cover}
+.foto-det.grande .foto{height:auto;max-height:75vh;object-fit:contain}
+.foto-det span{position:absolute;right:8px;bottom:8px;background:rgba(20,17,13,.8);color:var(--ink);font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
+.busca-mapa{position:relative;z-index:5}
+.res-mapa{position:absolute;left:0;right:0;top:calc(100% + 6px);max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--ouro);border-radius:12px;box-shadow:var(--sombra)}
+.res-mapa button{display:grid;gap:2px;width:100%;min-height:52px;padding:10px 14px;text-align:left;background:none;border:0;border-bottom:1px solid var(--linha);color:var(--ink);font:inherit;cursor:pointer}
+.pin-grupo{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--ouro);color:#1a1307;border:3px solid #14110d;font:800 15px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.cab.junto{flex-wrap:nowrap;align-items:center}
